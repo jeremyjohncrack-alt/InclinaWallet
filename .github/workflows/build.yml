@@ -7,22 +7,25 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install pyinstaller "kivy[base]==2.3.1" requests
-      - run: pyinstaller app.spec
+      - run: pip install pyinstaller "kivy[base]" kivy_deps.angle
+      - run: pyinstaller -y --log-level DEBUG app.spec
+        timeout-minutes: 20
+        env:
+          KIVY_GL_BACKEND: angle_sdl2
       - uses: actions/upload-artifact@v4
-        with: {name: windows-exe, path: dist/MyApp.exe}
+        with: {name: windows-exe, path: dist/}
+
   apk:
     runs-on: ubuntu-22.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: "17"}
-      - run: sudo apt-get update && sudo apt-get install -y zip unzip autoconf automake libtool libltdl-dev pkg-config zlib1g-dev libncurses-dev cmake libffi-dev libssl-dev
+      - run: sudo apt-get update && sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config cmake zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 libffi-dev libssl-dev
       - run: pip install buildozer "cython<3.1" setuptools
-      - run: buildozer android debug || true
-      - run: yes | $HOME/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager --sdk_root=$HOME/.buildozer/android/platform/android-sdk "build-tools;37.0.0"
-      - run: buildozer android debug
+      - run: yes | buildozer android debug
       - uses: actions/upload-artifact@v4
-        with: {name: android-apk, path: bin/*.apk}
+        with: {name: android-apk, path: "bin/*.apk"}
