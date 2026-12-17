@@ -12,9 +12,14 @@ jobs:
         with: {distribution: temurin, java-version: "17"}
       - run: sudo apt-get update && sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config cmake zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 libffi-dev libssl-dev
       - run: pip install buildozer "cython<3.1" setuptools
-      - name: Accept SDK license
+      - name: Prepare Android SDK
         run: |
-          sed -i '/accept_sdk_license/d; /^\[app\]/a android.accept_sdk_license = True' buildozer.spec
-      - run: yes | buildozer android debug
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-33" "build-tools;34.0.0"
+          sudo rm -rf $ANDROID_HOME/tools
+          sudo ln -s $ANDROID_HOME/cmdline-tools/latest $ANDROID_HOME/tools
+          sed -i '/android\.accept_sdk_license/d; /android\.sdk_path/d; /android\.skip_update/d; /android\.api/d' buildozer.spec
+          sed -i "/^\[app\]/a android.accept_sdk_license = True\nandroid.sdk_path = $ANDROID_HOME\nandroid.skip_update = True\nandroid.api = 33" buildozer.spec
+      - run: buildozer android debug
       - uses: actions/upload-artifact@v4
         with: {name: android-apk, path: "bin/*.apk"}
