@@ -1,20 +1,6 @@
-name: Build apps
+name: Build APK
 on: [push, workflow_dispatch]
 jobs:
-  exe:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install pyinstaller "kivy[base]" kivy_deps.angle
-      - run: pyinstaller -y --log-level DEBUG app.spec
-        timeout-minutes: 20
-        env:
-          KIVY_GL_BACKEND: angle_sdl2
-      - uses: actions/upload-artifact@v4
-        with: {name: windows-exe, path: dist/}
-
   apk:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
@@ -26,6 +12,9 @@ jobs:
         with: {distribution: temurin, java-version: "17"}
       - run: sudo apt-get update && sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config cmake zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 libffi-dev libssl-dev
       - run: pip install buildozer "cython<3.1" setuptools
+      - name: Accept SDK license
+        run: |
+          sed -i '/accept_sdk_license/d; /^\[app\]/a android.accept_sdk_license = True' buildozer.spec
       - run: yes | buildozer android debug
       - uses: actions/upload-artifact@v4
         with: {name: android-apk, path: "bin/*.apk"}
