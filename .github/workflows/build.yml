@@ -1,25 +1,57 @@
+
 name: Build APK
+
 on: [push, workflow_dispatch]
+
 jobs:
   apk:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
+        with:
+          python-version: "3.12"
+
       - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: "17"}
-      - run: sudo apt-get update && sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config cmake zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 libffi-dev libssl-dev
-      - run: pip install buildozer "cython<3.1" setuptools
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config cmake zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 libffi-dev libssl-dev
+
+      - name: Install Buildozer
+        run: |
+          pip install buildozer "cython<3.1" setuptools
+
       - name: Prepare Android SDK
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-33" "build-tools;34.0.0"
+
           sudo rm -rf $ANDROID_HOME/tools
           sudo ln -s $ANDROID_HOME/cmdline-tools/latest $ANDROID_HOME/tools
+
           sed -i '/android\.accept_sdk_license/d; /android\.sdk_path/d; /android\.skip_update/d; /android\.api/d' buildozer.spec
+
           sed -i "/^\[app\]/a android.accept_sdk_license = True\nandroid.sdk_path = $ANDROID_HOME\nandroid.skip_update = True\nandroid.api = 33" buildozer.spec
-      - run: buildozer android debug
-      - uses: actions/upload-artifact@v4
-        with: {name: android-apk, path: "bin/*.apk"}
+
+      - name: Build APK
+        run: |
+          set -o pipefail
+          buildozer android debug 2>&1 | tee build.log
+
+      - name: Upload build logs and APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-results
+          path: |
+            build.log
+            bin/*.apk
+          if-no-files-found: warn
